@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Générateur Publications</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --orange: #F5A623;
+  --bg: #0c0c0c;
+  --surface: #141414;
+  --surface2: #1c1c1c;
+  --border: #252525;
+  --text: #f0f0f0;
+  --muted: #555;
+}
+body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 14px 28px; display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 100;
+}
+header h1 { font-size: 15px; font-weight: 800; }
+.header-actions { display: flex; gap: 10px; }
+.btn-add { padding: 9px 20px; border-radius: 8px; border: none; background: var(--orange); color: #000; font-size: 13px; font-weight: 800; cursor: pointer; transition: opacity .2s; }
+.btn-add:hover { opacity: .85; }
+.btn-dl-all { padding: 9px 20px; border-radius: 8px; border: 1.5px solid var(--border); background: transparent; color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; transition: all .2s; }
+.btn-dl-all:hover { border-color: var(--orange); color: var(--orange); }
+
+main { padding: 24px; max-width: 1400px; margin: 0 auto; }
+.pub-list { display: flex; flex-direction: column; gap: 16px; }
+
+.pub-card { background: var(--surface); border: 1.5px solid var(--border); border-radius: 14px; overflow: hidden; }
+
+.pub-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 13px 18px; border-bottom: 1px solid var(--border);
+  cursor: pointer; user-select: none;
+}
+.pub-num { width: 30px; height: 30px; border-radius: 50%; background: var(--orange); color: #000; font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.pub-title-wrap { flex: 1; min-width: 0; }
+.pub-title { font-size: 13px; font-weight: 700; }
+.pub-subtitle { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pub-status { font-size: 10px; font-weight: 700; padding: 3px 10px; border-radius: 20px; background: var(--surface2); color: var(--muted); flex-shrink: 0; }
+.pub-status.ready { background: #10b98120; color: #10b981; }
+.pub-toggle { font-size: 16px; color: var(--muted); transition: transform .25s; flex-shrink: 0; }
+.pub-card.collapsed .pub-toggle { transform: rotate(-90deg); }
+
+.pub-body { display: grid; grid-template-columns: 1fr 420px; }
+.pub-card.collapsed .pub-body { display: none; }
+
+.pub-form { padding: 18px; border-right: 1px solid var(--border); overflow-y: auto; max-height: 85vh; }
+.pub-form::-webkit-scrollbar { width: 3px; }
+.pub-form::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 2px; }
+
+.field { margin-bottom: 14px; }
+.field label { display: block; font-size: 10px; font-weight: 700; letter-spacing: 1.1px; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.field input[type=text], .field textarea, .field select {
+  width: 100%; background: var(--surface2); border: 1.5px solid var(--border);
+  border-radius: 8px; color: var(--text); padding: 9px 12px;
+  font-size: 13px; outline: none; font-family: inherit; resize: vertical; transition: border-color .2s;
+}
+.field textarea { min-height: 80px; line-height: 1.6; }
+.field input:focus, .field textarea:focus { border-color: var(--orange); }
+
+/* Highlight helper */
+.hl-hint {
+  margin-top: 6px; font-size: 11px; color: var(--muted); line-height: 1.5;
+}
+.hl-hint code {
+  background: var(--surface2); border: 1px solid var(--border);
+  border-radius: 4px; padding: 1px 5px; font-size: 11px; color: var(--orange);
+}
+
+/* Format buttons */
+.format-row { display: flex; gap: 6px; }
+.fmt-btn {
+  flex: 1; padding: 8px 4px; border-radius: 7px; border: 1.5px solid var(--border);
+  background: transparent; color: var(--muted); cursor: pointer; font-size: 10px;
+  font-weight: 700; text-align: center; transition: all .2s;
+}
+.fmt-btn.active { border-color: var(--orange); color: var(--orange); background: #f5a62310; }
+.fmt-icon { font-size: 15px; display: block; margin-bottom: 2px; }
+
+/* Template picker — simple radio pills */
+.tmpl-select { display: flex; gap: 8px; }
+.ts-opt {
+  flex: 1; cursor: pointer; border: 1.5px solid var(--border);
+  border-radius: 8px; background: var(--surface2);
+  padding: 9px 10px; display: flex; align-items: center; gap: 8px;
+  transition: all .2s;
+}
+.ts-opt:hover { border-color: #444; }
+.ts-opt.active { border-color: var(--orange); background: #f5a62312; }
+.ts-radio {
+  width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted);
+  flex-shrink: 0; display: flex; align-items: center; justify-content: center;
+  transition: all .2s;
+}
+.ts-opt.active .ts-radio { border-color: var(--orange); background: var(--orange); }
+.ts-radio-dot {
+  width: 6px; height: 6px; border-radius: 50%; background: #000; display: none;
+}
+.ts-opt.active .ts-radio-dot { display: block; }
+.ts-opt-label { font-size: 12px; font-weight: 700; color: var(--muted); }
+.ts-opt.active .ts-opt-label { color: var(--orange); }
+
+/* Icon grid — emoji pills */
+.icon-grid { display: flex; gap: 6px; flex-wrap: wrap; }
+.icon-btn {
+  padding: 6px 10px; border-radius: 20px; border: 1.5px solid var(--border);
+  background: var(--surface2); cursor: pointer; font-size: 20px;
+  display: flex; align-items: center; gap: 5px;
+  transition: all .2s; white-space: nowrap;
+}
+.icon-btn span.lbl { font-size: 10px; font-weight: 600; color: var(--muted); }
+.icon-btn:hover { border-color: #444; }
+.icon-btn.active { border-color: var(--orange); background: #f5a62315; }
+.icon-btn.active span.lbl { color: var(--orange); }
+
+/* Upload zone */
+.upload-zone {
+  border: 2px dashed var(--border); border-radius: 8px; padding: 12px;
+  text-align: center; cursor: pointer; transition: all .2s; position: relative;
+  font-size: 12px; color: var(--muted);
+}
+.upload-zone:hover { border-color: var(--orange); color: var(--orange); }
+.upload-zone input { position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%; }
+.upload-zone.has { border-color: var(--orange); color: var(--orange); }
+.upload-thumb { width:100%;max-height:65px;object-fit:cover;border-radius:5px;margin-top:7px;display:none; }
+.clear-btn { width:100%;margin-top:6px;padding:7px;border-radius:7px;border:1.5px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;font-size:11px;transition:all .2s; }
+.clear-btn:hover { border-color:#e63946;color:#e63946; }
+
+hr { border:none; border-top:1px solid var(--border); margin:14px 0; }
+
+/* Preview column */
+.pub-preview { padding:14px;display:flex;flex-direction:column;align-items:center;gap:10px;background:#090909; }
+.pub-preview canvas { border-radius:8px;box-shadow:0 8px 28px #000a;width:100%;display:block; }
+.prev-actions { display:flex;gap:7px;width:100%; }
+.pa-btn { flex:1;padding:8px;border-radius:7px;border:1.5px solid var(--border);background:transparent;color:#aaa;font-size:11px;font-weight:600;cursor:pointer;transition:all .2s;text-align:center; }
+.pa-btn:hover { border-color:var(--orange);color:var(--orange); }
+.pa-btn.del:hover { border-color:#e63946;color:#e63946; }
+
+/* Empty */
+.empty { text-align:center;padding:60px 20px;color:var(--muted); }
+.empty .icon { font-size:40px;margin-bottom:12px; }
+.empty h2 { font-size:18px;font-weight:700;color:#333;margin-bottom:6px; }
+
+/* Toast */
+.toast { position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#1e1e1e;color:#fff;padding:9px 20px;border-radius:20px;font-size:12px;font-weight:600;display:none;z-index:9999;border:1px solid #333; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>✦ Générateur Publications</h1>
+  <div class="header-actions">
+    <button class="btn-dl-all" onclick="downloadAll()">⬇ Tout télécharger</button>
+    <button class="btn-add" onclick="addPub()">+ Ajouter une publication</button>
+  </div>
+</header>
+
+<main>
+  <div class="pub-list" id="pubList">
+    <div class="empty" id="emptyState">
+      <div class="icon">✦</div>
+      <h2>Aucune publication</h2>
+      <p>Clique sur "Ajouter une publication" pour commencer.</p>
+    </div>
+  </div>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+let pubs = [], uid = 1;
+
+const FORMATS = {
+  square: { w:1080, h:1080, label:'Carré',    icon:'⬛' },
+  four5:  { w:1080, h:1350, label:'4:5',      icon:'▬'  },
+  story:  { w:1080, h:1920, label:'Vertical', icon:'📱' },
+};
+const TMPLS = ['POV', 'Situation', 'Le saviez-vous'];
+const ICONS = [
+  { id:'heart',      emoji:'🤍', label:'Cœur'       },
+  { id:'love_hands', emoji:'🤲', label:'Love hands'  },
+  { id:'korean',     emoji:'🤙', label:'Love coréen' },
+  { id:'thumb',      emoji:'👍', label:'Pouce'       },
+  { id:'smile',      emoji:'😊', label:'Smiley'      },
+  { id:'check',      emoji:'✅', label:'Check'       },
+  { id:'star',       emoji:'⭐', label:'Étoile'      },
+  { id:'lightning',  emoji:'⚡', label:'Éclair'      },
+  { id:'fire',       emoji:'🔥', label:'Feu'         },
+  { id:'clap',       emoji:'👏', label:'Applause'    },
+  { id:'none',       emoji:'✕',  label:'Aucune'      },
+];
+
+function mkPub() {
+  return {
+    id: uid++, template: 0, format: 'story',
+    mainText: '', tagText: 'POV:',
+    copyright: '© 2026 Ma Marque. Tous droits réservés.',
+    highlightWords: '', iconId: 'heart',
+    bgImage: null, collapsed: false,
+  };
+}
+
+// ══════════════════════════════════════
+// LIST MANAGEMENT
+// ══════════════════════════════════════
+function addPub() {
+  const p = mkPub(); pubs.push(p); renderList();
+  setTimeout(() => document.getElementById('pub-'+p.id)?.scrollIntoView({behavior:'smooth',block:'start'}), 80);
+}
+function removePub(id) { pubs = pubs.filter(p=>p.id!==id); renderList(); }
+function toggleCollapse(id) { const p=get(id); if(p){p.collapsed=!p.collapsed; renderList();} }
+function get(id) { return pubs.find(p=>p.id===id); }
+
+// ══════════════════════════════════════
+// RENDER LIST
+// ══════════════════════════════════════
+function renderList() {
+  const list  = document.getElementById('pubList');
+  const empty = document.getElementById('emptyState');
+  [...list.children].forEach(c=>{ if(c.id!=='emptyState') c.remove(); });
+  if (!pubs.length) { empty.style.display='block'; return; }
+  empty.style.display = 'none';
+  pubs.forEach((p,i) => { list.appendChild(buildCard(p,i+1)); redrawPreview(p); });
+}
+
+// ══════════════════════════════════════
+// BUILD CARD HTML
+// ══════════════════════════════════════
+function buildCard(pub, num) {
+  const id = pub.id;
+  const ready = pub.mainText.trim().length > 0;
+
+  let extraFields = '';
+
+  if (pub.template === 1) {
+    extraFields = `
+      <div class="field">
+        <label>Icône décorative</label>
+        <div class="icon-grid" id="iconGrid-${id}">
+          ${ICONS.map(ic=>`<button class="icon-btn ${pub.iconId===ic.id?'active':''}" onclick="setIcon(${id},'${ic.id}')" title="${ic.label}">${ic.emoji}<span class="lbl">${ic.label}</span></button>`).join('')}
+        </div>
+      </div>
+      <div class="field">
+        <label>Mots à surligner</label>
+        <input type="text" id="hw-${id}" value="${esc(pub.highlightWords)}"
+          placeholder="insuline, hypos" oninput="upd(${id},'highlightWords',this.value)">
+        <div class="hl-hint">
+          Entoure les mots dans ton texte avec <code>*mot*</code><br>
+          ex: <code>parlez *insuline* et *hypos*</code>
+        </div>
+      </div>`;
+  }
+
+  if (pub.template === 2) {
+    extraFields = `
+      <div class="field">
+        <label>Image de fond</label>
+        <label class="upload-zone ${pub.bgImage?'has':''}" id="upZone-${id}">
+          <input type="file" accept="image/*" onchange="handlePhoto(${id},event)">
+          ${pub.bgImage ? '✓ Photo importée' : '📷 Importer une photo'}
+          <img class="upload-thumb" id="upThumb-${id}" ${pub.bgImage?'style="display:block"':''}>
+        </label>
+        ${pub.bgImage?`<button class="clear-btn" onclick="clearPhoto(${id})">✕ Retirer</button>`:''}
+      </div>`;
+  }
+
+  const card = document.createElement('div');
+  card.className = 'pub-card'+(pub.collapsed?' collapsed':'');
+  card.id = 'pub-'+id;
+  card.innerHTML = `
+    <div class="pub-header" onclick="toggleCollapse(${id})">
+      <div class="pub-num">${num}</div>
+      <div class="pub-title-wrap">
+        <div class="pub-title">Publication ${num} · ${TMPLS[pub.template]} · ${FORMATS[pub.format].label}</div>
+        <div class="pub-subtitle">${pub.mainText ? pub.mainText.replace(/\*/g,'').slice(0,65)+'…' : 'Pas encore de texte'}</div>
+      </div>
+      <div class="pub-status ${ready?'ready':''}">${ready?'✓ Prêt':'En cours'}</div>
+      <div class="pub-toggle">›</div>
+    </div>
+    <div class="pub-body">
+      <div class="pub-form">
+
+        <div class="field">
+          <label>Format</label>
+          <div class="format-row">
+            ${Object.entries(FORMATS).map(([k,f])=>`
+              <button class="fmt-btn ${pub.format===k?'active':''}" onclick="setFormat(${id},'${k}')">
+                <span class="fmt-icon">${f.icon}</span>${f.label}
+              </button>`).join('')}
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Type de publication</label>
+          <div class="tmpl-select" id="tpicker-${id}">
+            ${TMPLS.map((t,i)=>`
+              <div class="ts-opt ${pub.template===i?'active':''}" onclick="setTemplate(${id},${i})" id="topt-${id}-${i}">
+                <div class="ts-radio"><div class="ts-radio-dot"></div></div>
+                <span class="ts-opt-label">${t}</span>
+              </div>`).join('')}
+          </div>
+        </div>
+
+        ${pub.template !== 1 ? `
+        <div class="field">
+          <label>${pub.template===0?'Label (POV:, etc.)':'Label tag'}</label>
+          <input type="text" id="tag-${id}" value="${esc(pub.tagText)}" oninput="upd(${id},'tagText',this.value)">
+        </div>` : ''}
+
+        <div class="field">
+          <label>Texte principal${pub.template===1?' — entoure les mots à surligner avec *étoiles*':''}</label>
+          <textarea id="main-${id}" oninput="upd(${id},'mainText',this.value)">${esc(pub.mainText)}</textarea>
+          ${pub.template===1?`<div class="hl-hint">ex: <code>parlez *insuline* et *hypos* comme si…</code></div>`:''}
+        </div>
+
+        ${extraFields}
+
+        <div class="field">
+          <label>Copyright</label>
+          <input type="text" id="copy-${id}" value="${esc(pub.copyright)}" oninput="upd(${id},'copyright',this.value)">
+        </div>
+      </div>
+
+      <div class="pub-preview">
+        <canvas id="prev-${id}"></canvas>
+        <div class="prev-actions">
+          <button class="pa-btn" onclick="downloadOne(${id})">⬇ PNG</button>
+          <button class="pa-btn del" onclick="removePub(${id})">✕</button>
+        </div>
+      </div>
+    </div>`;
+  return card;
+}
+
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+// ══════════════════════════════════════
+// FIELD UPDATES
+// ══════════════════════════════════════
+function upd(id, field, value) {
+  const p = get(id); if (!p) return;
+  p[field] = value;
+  redrawPreview(p);
+  const card = document.getElementById('pub-'+id);
+  if (!card) return;
+  card.querySelector('.pub-subtitle').textContent = p.mainText ? p.mainText.replace(/\*/g,'').slice(0,65)+'…' : 'Pas encore de texte';
+  const st = card.querySelector('.pub-status');
+  const ok = p.mainText.trim().length>0;
+  st.textContent = ok?'✓ Prêt':'En cours'; st.className='pub-status'+(ok?' ready':'');
+}
+
+function setFormat(id, fmt) {
+  const p=get(id); if(!p) return; p.format=fmt;
+  document.querySelectorAll(`#pub-${id} .fmt-btn`).forEach((b,i)=>b.classList.toggle('active',Object.keys(FORMATS)[i]===fmt));
+  document.querySelector(`#pub-${id} .pub-title`).textContent=`Publication · ${TMPLS[p.template]} · ${FORMATS[fmt].label}`;
+  redrawPreview(p);
+}
+
+function setTemplate(id, tmpl) {
+  const p=get(id); if(!p) return;
+  p.template=tmpl;
+  if(tmpl===0) p.tagText=p.tagText||'POV:';
+  if(tmpl===2) p.tagText=p.tagText||'Le saviez-vous';
+  renderList();
+}
+
+function setIcon(id, iconId) {
+  const p=get(id); if(!p) return; p.iconId=iconId;
+  document.querySelectorAll(`#iconGrid-${id} .icon-btn`).forEach((b,i)=>b.classList.toggle('active',ICONS[i].id===iconId));
+  redrawPreview(p);
+}
+
+function handlePhoto(id, e) {
+  const file=e.target.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=ev=>{
+    const img=new Image();
+    img.onload=()=>{
+      const p=get(id); if(!p) return;
+      p.bgImage=img;
+      const z=document.getElementById('upZone-'+id);
+      const t=document.getElementById('upThumb-'+id);
+      if(z) z.classList.add('has');
+      if(t){t.src=ev.target.result;t.style.display='block';}
+      redrawPreview(p);
+    };
+    img.src=ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearPhoto(id) { const p=get(id); if(!p) return; p.bgImage=null; renderList(); }
+
+// ══════════════════════════════════════
+// PREVIEW
+// ══════════════════════════════════════
+function redrawPreview(pub) {
+  const cv=document.getElementById('prev-'+pub.id); if(!cv) return;
+  const fmt=FORMATS[pub.format];
+  cv.width=fmt.w; cv.height=fmt.h;
+  const colW=388;
+  cv.style.width=colW+'px';
+  cv.style.height=Math.round(fmt.h*(colW/fmt.w))+'px';
+  draw(cv, pub.template, pub, fmt.w, fmt.h);
+}
+
+// ══════════════════════════════════════
+// ███ CORE DRAW ENGINE ███
+// ══════════════════════════════════════
+function draw(canvas, tmpl, pub, W, H) {
+  const ctx=canvas.getContext('2d');
+  const { mainText='', tagText='', copyright='', bgImage, iconId='heart' } = pub;
+  const accent='#F5A623';
+
+  // Scale factor: all measurements defined at 1080×1920 base
+  const BASE_W=1080, BASE_H=1920;
+  const sx=W/BASE_W, sy=H/BASE_H, s=Math.min(sx,sy);
+
+  ctx.clearRect(0,0,W,H);
+  ctx.globalCompositeOperation = 'source-over'; // reset always
+
+  // ─────────────────────────────────────
+  // TEMPLATE 0 — POV
+  // Fond orange, badge blanc arrondi en haut, texte blanc massif
+  // ─────────────────────────────────────
+  if (tmpl===0) {
+    ctx.fillStyle=accent; ctx.fillRect(0,0,W,H);
+
+    const MARGIN  = 0.08*W;
+    const BADGE_Y = 0.34*H;
+    const TAG_FS  = Math.round(143*s);   // +30%
+    ctx.font=`900 ${TAG_FS}px 'Arial Black','Impact',sans-serif`;
+    const tag    = tagText||'POV:';
+    const tagW   = ctx.measureText(tag).width;
+    const bPadX  = 28*s, bPadY=18*s;
+    const bW     = tagW+bPadX*2, bH=TAG_FS+bPadY*2;
+
+    rrect(ctx, MARGIN, BADGE_Y, bW, bH, 12*s);
+    ctx.fillStyle='#fff'; ctx.fill();
+    ctx.fillStyle=accent;
+    ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillText(tag, MARGIN+bPadX, BADGE_Y+bPadY);
+
+    const TEXT_FS = Math.round(146*s);   // +30%
+    const TEXT_Y  = BADGE_Y + bH + 55*sy;
+    ctx.font=`800 ${TEXT_FS}px 'Arial Black','Impact',sans-serif`;
+    ctx.fillStyle='#fff';
+    ctx.textAlign='left'; ctx.textBaseline='top';
+    wrapDraw(ctx, mainText, MARGIN, TEXT_Y, W-MARGIN*2, TEXT_FS*1.18);
+
+    drawCopy(ctx, copyright, W, H, s);
+  }
+
+  // ─────────────────────────────────────
+  // TEMPLATE 1 — SITUATION
+  // ─────────────────────────────────────
+  else if (tmpl===1) {
+    ctx.fillStyle='#fff'; ctx.fillRect(0,0,W,H);
+
+    // Icon — plus grand, moins dans le coin (centré à 18% du bord)
+    if (iconId!=='none') {
+      const IC_X=W-220*sx, IC_Y=180*sy, IC_R=130*s;
+      drawIcon(ctx, iconId, IC_X, IC_Y, IC_R, accent, 14*s);
+    }
+
+    const MARGIN  = 0.065*W;
+    const TEXT_FS = Math.round(143*s);   // +30%
+    const LINE_H  = TEXT_FS*1.18;
+    const MAX_W   = W - MARGIN*2;
+    const TEXT_Y  = 0.14*H;
+
+    ctx.font=`900 ${TEXT_FS}px 'Arial Black','Impact',sans-serif`;
+
+    const segments = parseHighlight(mainText);
+    const wordList = buildWordList(ctx, segments, MAX_W, TEXT_FS);
+
+    wordList.forEach((line, li) => {
+      const ly = TEXT_Y + li*LINE_H;
+      let curX = MARGIN;
+      line.forEach(word => {
+        const ww = ctx.measureText(word.text).width;
+        const sp = ctx.measureText(' ').width;
+        if (word.highlight) {
+          const padX=12*s, padY=8*s;
+          rrect(ctx, curX-padX, ly-padY, ww+padX*2, TEXT_FS+padY*2, 12*s);
+          ctx.fillStyle=accent; ctx.fill();
+          ctx.fillStyle='#fff';
+        } else {
+          ctx.fillStyle=accent;
+        }
+        ctx.textAlign='left'; ctx.textBaseline='top';
+        ctx.fillText(word.text, curX, ly);
+        curX += ww + (word.noSpace?0:sp);
+      });
+    });
+
+    drawCopy(ctx, copyright, W, H, s, accent);
+  }
+
+  // ─────────────────────────────────────
+  // TEMPLATE 2 — LE SAVIEZ-VOUS
+  // Bloc blanc avec texte découpé = fond visible à travers les lettres
+  // Technique : offscreen canvas pour le bloc, destination-out pour les lettres,
+  // puis composite du bloc sur le fond principal
+  // ─────────────────────────────────────
+  else if (tmpl===2) {
+    // 1. Draw background on MAIN canvas
+    if (bgImage) {
+      imageCover(ctx, bgImage, 0,0,W,H);
+    } else {
+      const g=ctx.createLinearGradient(0,0,0,H);
+      g.addColorStop(0,'#c5ddf0'); g.addColorStop(1,'#9bbfd8');
+      ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+    }
+
+    const MARGIN  = 0.074*W;
+    const TAG_FS  = Math.round(91*s);
+    const TAG_Y   = 0.27*H;
+
+    // 2. Tag pill — white bg, orange text (drawn directly on main canvas)
+    ctx.font=`800 ${TAG_FS}px 'Arial Black','Impact',sans-serif`;
+    const tag   = tagText||'Le saviez-vous';
+    const tagW  = ctx.measureText(tag).width;
+    const tPadX = 20*s, tPadY=14*s;
+    const tBW   = tagW+tPadX*2, tBH=TAG_FS+tPadY*2;
+    rrect(ctx, MARGIN, TAG_Y, tBW, tBH, 12*s);
+    ctx.fillStyle='rgba(255,255,255,0.97)'; ctx.fill();
+    ctx.fillStyle=accent;
+    ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillText(tag, MARGIN+tPadX, TAG_Y+tPadY);
+
+    // 3. Measure text layout
+    const TEXT_FS = Math.round(112*s);
+    const LINE_H  = TEXT_FS*1.25;
+    const TEXT_Y  = TAG_Y + tBH + 36*sy;
+    const MAX_W   = W - MARGIN*2;
+    ctx.font=`800 ${TEXT_FS}px 'Arial Black','Impact',sans-serif`;
+    const lines   = getLines(ctx, mainText, MAX_W);
+    const blockH  = lines.length * LINE_H;
+    const blkPad  = 24*s;
+    const blkX = MARGIN - blkPad;
+    const blkY = TEXT_Y - blkPad;
+    const blkW = MAX_W + blkPad*2;
+    const blkH = blockH + blkPad*2;
+
+    // 4. Create OFFSCREEN canvas for the white block with transparent text holes
+    const off    = document.createElement('canvas');
+    off.width    = W; off.height = H;
+    const octx   = off.getContext('2d');
+
+    // 4a. Fill the block area white (only the block, rest transparent)
+    rrect(octx, blkX, blkY, blkW, blkH, 14*s);
+    octx.fillStyle = 'rgba(255,255,255,0.93)';
+    octx.fill();
+
+    // 4b. Cut letter shapes out of the white block using destination-out
+    octx.save();
+    octx.globalCompositeOperation = 'destination-out';
+    octx.font=`800 ${TEXT_FS}px 'Arial Black','Impact',sans-serif`;
+    octx.fillStyle = 'rgba(0,0,0,1)';
+    octx.textAlign='left'; octx.textBaseline='top';
+    lines.forEach((l,i) => octx.fillText(l, MARGIN, TEXT_Y + i*LINE_H));
+    octx.restore();
+
+    // 5. Composite the offscreen block onto the main canvas
+    // The letter holes are now transparent → background shows through
+    ctx.drawImage(off, 0, 0);
+
+    drawCopy(ctx, copyright, W, H, s);
+  }
+}
+
+// ══════════════════════════════════════
+// HIGHLIGHT PARSER
+// Splits "text *word* text" into segments
+// ══════════════════════════════════════
+function parseHighlight(text) {
+  const parts=[];
+  const re=/\*([^*]+)\*/g;
+  let last=0, m;
+  while((m=re.exec(text))!==null){
+    if(m.index>last) parts.push({text:text.slice(last,m.index),hl:false});
+    parts.push({text:m[1],hl:true});
+    last=m.index+m[0].length;
+  }
+  if(last<text.length) parts.push({text:text.slice(last),hl:false});
+  return parts;
+}
+
+// Build word list split into lines, preserving highlight per word
+function buildWordList(ctx, segments, maxW, fontSize) {
+  // Flatten all segments into word array
+  const words=[];
+  segments.forEach(seg=>{
+    const ws=seg.text.split(' ').filter(w=>w.length>0);
+    ws.forEach((w,i)=>words.push({text:w,highlight:seg.hl,noSpace:false}));
+  });
+
+  // Wrap into lines
+  const lines=[]; let curLine=[], lineW=0;
+  const spW=ctx.measureText(' ').width;
+  words.forEach((word,wi)=>{
+    const ww=ctx.measureText(word.text).width;
+    const needed=curLine.length?lineW+spW+ww:ww;
+    if(needed>maxW && curLine.length){
+      lines.push(curLine); curLine=[]; lineW=0;
+    }
+    curLine.push(word);
+    lineW=curLine.length===1?ww:lineW+spW+ww;
+  });
+  if(curLine.length) lines.push(curLine);
+  return lines;
+}
+
+// ══════════════════════════════════════
+// ICON DRAW
+// ══════════════════════════════════════
+function drawIcon(ctx, id, cx, cy, r, color, lw) {
+  if (id==='none') return;
+  ctx.save();
+  ctx.strokeStyle=color; ctx.lineWidth=lw;
+  ctx.lineJoin='round'; ctx.lineCap='round';
+  ctx.fillStyle=color;
+
+  if (id==='heart') {
+    // Classic open heart
+    ctx.beginPath();
+    ctx.moveTo(cx, cy+r*0.32);
+    ctx.bezierCurveTo(cx-r*0.05, cy+r*0.10, cx-r*0.58, cy-r*0.04, cx-r*0.58, cy-r*0.28);
+    ctx.bezierCurveTo(cx-r*0.58, cy-r*0.62, cx-r*0.10, cy-r*0.68, cx, cy-r*0.40);
+    ctx.bezierCurveTo(cx+r*0.10, cy-r*0.68, cx+r*0.58, cy-r*0.62, cx+r*0.58, cy-r*0.28);
+    ctx.bezierCurveTo(cx+r*0.58, cy-r*0.04, cx+r*0.05, cy+r*0.10, cx, cy+r*0.32);
+    ctx.closePath(); ctx.stroke();
+  }
+
+  else if (id==='love_hands') {
+    // Two hands forming a heart shape (hand heart / finger heart)
+    // Left arc (left side of finger heart)
+    ctx.beginPath();
+    ctx.moveTo(cx, cy+r*0.1);
+    ctx.bezierCurveTo(cx-r*0.05, cy, cx-r*0.45, cy-r*0.05, cx-r*0.42, cy-r*0.32);
+    ctx.bezierCurveTo(cx-r*0.40, cy-r*0.55, cx-r*0.08, cy-r*0.58, cx, cy-r*0.38);
+    ctx.stroke();
+    // Right arc (right side of finger heart)
+    ctx.beginPath();
+    ctx.moveTo(cx, cy+r*0.1);
+    ctx.bezierCurveTo(cx+r*0.05, cy, cx+r*0.45, cy-r*0.05, cx+r*0.42, cy-r*0.32);
+    ctx.bezierCurveTo(cx+r*0.40, cy-r*0.55, cx+r*0.08, cy-r*0.58, cx, cy-r*0.38);
+    ctx.stroke();
+    // Left "finger" going down-left
+    ctx.beginPath();
+    ctx.moveTo(cx-r*0.42, cy-r*0.32);
+    ctx.lineTo(cx-r*0.55, cy+r*0.5);
+    ctx.stroke();
+    // Right "finger" going down-right
+    ctx.beginPath();
+    ctx.moveTo(cx+r*0.42, cy-r*0.32);
+    ctx.lineTo(cx+r*0.55, cy+r*0.5);
+    ctx.stroke();
+    // Bottom connecting arc
+    ctx.beginPath();
+    ctx.moveTo(cx-r*0.55, cy+r*0.5);
+    ctx.quadraticCurveTo(cx, cy+r*0.68, cx+r*0.55, cy+r*0.5);
+    ctx.stroke();
+  }
+
+  else if (id==='korean') {
+    // Korean love sign: index + thumb crossed to form mini heart
+    // Draw a small heart with two crossing lines (thumb + index)
+    // Thumb going diagonally top-left to bottom-right
+    ctx.beginPath();
+    ctx.moveTo(cx-r*0.5, cy-r*0.25);
+    ctx.quadraticCurveTo(cx-r*0.1, cy+r*0.1, cx+r*0.1, cy+r*0.55);
+    ctx.stroke();
+    // Index finger top-right to bottom-left crossing
+    ctx.beginPath();
+    ctx.moveTo(cx+r*0.42, cy-r*0.45);
+    ctx.quadraticCurveTo(cx+r*0.05, cy, cx-r*0.15, cy+r*0.55);
+    ctx.stroke();
+    // Mini heart at crossing point
+    const hx=cx+r*0.05, hy=cy-r*0.05, hr=r*0.18;
+    ctx.beginPath();
+    ctx.moveTo(hx, hy+hr*0.3);
+    ctx.bezierCurveTo(hx-hr*0.05,hy+hr*0.08,hx-hr*0.5,hy-hr*0.1,hx-hr*0.5,hy-hr*0.28);
+    ctx.bezierCurveTo(hx-hr*0.5,hy-hr*0.56,hx-hr*0.1,hy-hr*0.6,hx,hy-hr*0.38);
+    ctx.bezierCurveTo(hx+hr*0.1,hy-hr*0.6,hx+hr*0.5,hy-hr*0.56,hx+hr*0.5,hy-hr*0.28);
+    ctx.bezierCurveTo(hx+hr*0.5,hy-hr*0.1,hx+hr*0.05,hy+hr*0.08,hx,hy+hr*0.3);
+    ctx.closePath(); ctx.fill();
+  }
+
+  else if (id==='thumb') {
+    // Thumbs up
+    // Thumb
+    ctx.beginPath();
+    ctx.moveTo(cx-r*0.08, cy-r*0.1);
+    ctx.quadraticCurveTo(cx-r*0.08, cy-r*0.65, cx+r*0.12, cy-r*0.68);
+    ctx.quadraticCurveTo(cx+r*0.32, cy-r*0.70, cx+r*0.3, cy-r*0.42);
+    ctx.lineTo(cx+r*0.48, cy-r*0.42);
+    ctx.quadraticCurveTo(cx+r*0.62, cy-r*0.42, cx+r*0.62, cy-r*0.22);
+    ctx.lineTo(cx+r*0.50, cy+r*0.30);
+    ctx.quadraticCurveTo(cx+r*0.48, cy+r*0.42, cx+r*0.30, cy+r*0.42);
+    ctx.lineTo(cx-r*0.08, cy+r*0.42);
+    ctx.closePath(); ctx.stroke();
+    // Fist base
+    ctx.beginPath();
+    ctx.rect(cx-r*0.38, cy-r*0.10, r*0.30, r*0.52);
+    ctx.stroke();
+    // Knuckle lines
+    for(let k=0;k<2;k++){
+      ctx.beginPath();
+      ctx.moveTo(cx-r*0.28+k*r*0.12, cy-r*0.10);
+      ctx.lineTo(cx-r*0.28+k*r*0.12, cy+r*0.42);
+      ctx.stroke();
+    }
+  }
+
+  else if (id==='smile') {
+    // Smiley face
+    ctx.beginPath(); ctx.arc(cx, cy, r*0.55, 0, Math.PI*2); ctx.stroke();
+    // Eyes
+    ctx.beginPath(); ctx.arc(cx-r*0.20, cy-r*0.12, r*0.07, 0, Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx+r*0.20, cy-r*0.12, r*0.07, 0, Math.PI*2); ctx.fill();
+    // Smile
+    ctx.beginPath(); ctx.arc(cx, cy+r*0.08, r*0.30, 0.12, Math.PI-0.12); ctx.stroke();
+  }
+
+  else if (id==='check') {
+    // Check inside circle
+    ctx.beginPath(); ctx.arc(cx, cy, r*0.55, 0, Math.PI*2); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx-r*0.26, cy+r*0.02);
+    ctx.lineTo(cx-r*0.04, cy+r*0.26);
+    ctx.lineTo(cx+r*0.30, cy-r*0.24);
+    ctx.stroke();
+  }
+
+  else if (id==='star') {
+    const spikes=5, outer=r*0.58, inner=r*0.24;
+    ctx.beginPath();
+    for(let i=0;i<spikes*2;i++){
+      const rad=i%2===0?outer:inner;
+      const ang=(i*Math.PI/spikes)-Math.PI/2;
+      i===0?ctx.moveTo(cx+rad*Math.cos(ang),cy+rad*Math.sin(ang)):ctx.lineTo(cx+rad*Math.cos(ang),cy+rad*Math.sin(ang));
+    }
+    ctx.closePath(); ctx.stroke();
+  }
+
+  else if (id==='lightning') {
+    ctx.beginPath();
+    ctx.moveTo(cx+r*0.18, cy-r*0.58);
+    ctx.lineTo(cx-r*0.14, cy-r*0.04);
+    ctx.lineTo(cx+r*0.12, cy-r*0.04);
+    ctx.lineTo(cx-r*0.18, cy+r*0.58);
+    ctx.lineTo(cx+r*0.14, cy+r*0.06);
+    ctx.lineTo(cx-r*0.12, cy+r*0.06);
+    ctx.closePath(); ctx.stroke();
+  }
+
+  else if (id==='fire') {
+    // Flame shape
+    ctx.beginPath();
+    ctx.moveTo(cx, cy+r*0.58);
+    ctx.bezierCurveTo(cx-r*0.48, cy+r*0.30, cx-r*0.50, cy-r*0.10, cx-r*0.15, cy-r*0.28);
+    ctx.bezierCurveTo(cx-r*0.22, cy-r*0.02, cx-r*0.10, cy+r*0.10, cx, cy+r*0.02);
+    ctx.bezierCurveTo(cx-r*0.05, cy-r*0.28, cx+r*0.10, cy-r*0.52, cx+r*0.05, cy-r*0.62);
+    ctx.bezierCurveTo(cx+r*0.38, cy-r*0.35, cx+r*0.50, cy-r*0.05, cx+r*0.45, cy+r*0.20);
+    ctx.bezierCurveTo(cx+r*0.55, cy+r*0.05, cx+r*0.50, cy-r*0.15, cx+r*0.35, cy-r*0.30);
+    ctx.bezierCurveTo(cx+r*0.60, cy+r*0.10, cx+r*0.50, cy+r*0.42, cx, cy+r*0.58);
+    ctx.closePath(); ctx.stroke();
+  }
+
+  else if (id==='clap') {
+    // Applause / two hands clapping
+    // Left hand
+    ctx.beginPath();
+    ctx.moveTo(cx-r*0.45, cy-r*0.05);
+    ctx.quadraticCurveTo(cx-r*0.55, cy-r*0.35, cx-r*0.15, cy-r*0.52);
+    ctx.quadraticCurveTo(cx+r*0.05, cy-r*0.58, cx+r*0.10, cy-r*0.35);
+    ctx.quadraticCurveTo(cx+r*0.05, cy-r*0.08, cx-r*0.02, cy+r*0.18);
+    ctx.quadraticCurveTo(cx-r*0.20, cy+r*0.52, cx-r*0.45, cy+r*0.40);
+    ctx.quadraticCurveTo(cx-r*0.62, cy+r*0.20, cx-r*0.45, cy-r*0.05);
+    ctx.closePath(); ctx.stroke();
+    // Right hand (offset)
+    ctx.beginPath();
+    ctx.moveTo(cx+r*0.40, cy+r*0.08);
+    ctx.quadraticCurveTo(cx+r*0.58, cy-r*0.20, cx+r*0.22, cy-r*0.44);
+    ctx.quadraticCurveTo(cx+r*0.05, cy-r*0.52, cx+r*0.00, cy-r*0.30);
+    ctx.quadraticCurveTo(cx+r*0.04, cy-r*0.05, cx+r*0.15, cy+r*0.18);
+    ctx.quadraticCurveTo(cx+r*0.30, cy+r*0.55, cx+r*0.55, cy+r*0.45);
+    ctx.quadraticCurveTo(cx+r*0.65, cy+r*0.28, cx+r*0.40, cy+r*0.08);
+    ctx.closePath(); ctx.stroke();
+    // Motion lines
+    ctx.lineWidth=lw*0.6;
+    for(let i=-1;i<=1;i++){
+      ctx.beginPath();
+      ctx.moveTo(cx+i*r*0.20, cy-r*0.70);
+      ctx.lineTo(cx+i*r*0.20, cy-r*0.85);
+      ctx.stroke();
+    }
+  }
+
+  ctx.restore();
+}
+
+// ══════════════════════════════════════
+// HELPERS
+// ══════════════════════════════════════
+function wrapDraw(ctx, text, x, y, maxW, lh) {
+  getLines(ctx,text,maxW).forEach((l,i)=>ctx.fillText(l,x,y+i*lh));
+}
+function getLines(ctx,text,maxW){
+  if(!text) return [''];
+  const words=text.split(' ');
+  let line='',out=[];
+  for(const w of words){
+    const t=line+w+' ';
+    if(ctx.measureText(t).width>maxW&&line){out.push(line.trim());line=w+' ';}
+    else line=t;
+  }
+  if(line.trim()) out.push(line.trim());
+  return out.length?out:[''];
+}
+function rrect(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+  ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+  ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+  ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);ctx.closePath();
+}
+function imageCover(ctx,img,x,y,w,h){
+  const ir=img.width/img.height,cr=w/h;
+  let sx,sy,sw,sh;
+  if(ir>cr){sh=img.height;sw=sh*cr;sx=(img.width-sw)/2;sy=0;}
+  else{sw=img.width;sh=sw/cr;sx=0;sy=(img.height-sh)/2;}
+  ctx.drawImage(img,sx,sy,sw,sh,x,y,w,h);
+}
+function drawCopy(ctx,text,W,H,s,color){
+  if(!text) return;
+  ctx.save();
+  ctx.font=`600 ${Math.round(28*s)}px 'Segoe UI',Arial,sans-serif`;
+  ctx.fillStyle=color||'rgba(255,255,255,0.55)';
+  ctx.textAlign='center';ctx.textBaseline='bottom';
+  ctx.fillText(text,W/2,H-30*s);
+  ctx.restore();
+}
+
+// ══════════════════════════════════════
+// EXPORT
+// ══════════════════════════════════════
+function makeHD(pub){
+  const fmt=FORMATS[pub.format];
+  const cv=document.createElement('canvas');
+  cv.width=fmt.w; cv.height=fmt.h;
+  draw(cv,pub.template,pub,fmt.w,fmt.h);
+  return cv;
+}
+function downloadOne(id){
+  const p=get(id); if(!p) return;
+  const cv=makeHD(p);
+  const a=document.createElement('a');
+  a.download=`pub-${id}-${TMPLS[p.template]}-${p.format}.png`;
+  a.href=cv.toDataURL('image/png'); a.click();
+  showToast('⬇ Téléchargement lancé');
+}
+function downloadAll(){
+  if(!pubs.length){showToast('Aucune publication');return;}
+  pubs.forEach((p,i)=>setTimeout(()=>{
+    const cv=makeHD(p);
+    const a=document.createElement('a');
+    a.download=`pub-${i+1}-${TMPLS[p.template]}.png`;
+    a.href=cv.toDataURL('image/png');a.click();
+  },i*400));
+  showToast(`⬇ ${pubs.length} publications en cours…`);
+}
+
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.style.display='block';
+  clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2500);
+}
+
+// ══════════════════════════════════════
+// INIT
+// ══════════════════════════════════════
+addPub();
+</script>
+</body>
+</html>
